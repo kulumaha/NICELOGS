@@ -1,0 +1,49 @@
+name: Universal URL to Encrypted ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: '文件直接下载链接 (URL)'
+        required: true
+      filename:
+        description: '自定义文件名（留空则自动识别原文件名）'
+        required: false
+        default: ''
+      password:
+        description: '解压密码'
+        required: true
+        default: '123456'
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download File
+        env:
+          DOWNLOAD_URL: ${{ inputs.url }}
+          CUSTOM_NAME: ${{ inputs.filename }}
+        run: |
+          mkdir -p dl
+          if [ -n "${CUSTOM_NAME}" ]; then
+            curl -fSL -o "dl/${CUSTOM_NAME}" "${DOWNLOAD_URL}"
+          else
+            (cd dl && curl -fSL -J -O "${DOWNLOAD_URL}")
+          fi
+          ls -lh dl
+
+      - name: Pack with Password
+        env:
+          ZIP_PASSWORD: ${{ inputs.password }}
+        run: |
+          echo "::add-mask::${ZIP_PASSWORD}"
+          cd dl
+          zip -0 -P "${ZIP_PASSWORD}" ../locked.zip -- *
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ github.run_number }}
+          path: locked.zip
+          compression-level: 0
+          retention-days: 1
